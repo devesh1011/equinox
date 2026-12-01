@@ -1,0 +1,6 @@
+# Tests run Equinox against Phoenix, Ember and Hawkeye's deployed mainnet
+# program binaries inside LiteSVM. The binaries are fetched once from mainnet
+# RPC and cached here.
+[env]
+PHOENIX_MAINNET_BPF_PROGRAMS = "1"
+PHOENIX_MAINNET_BPF_PROGRAM_CACHE_DIR = { value = "target/phoenix-mainnet-programs", relative = true }
