@@ -11,6 +11,7 @@ import {
 } from "@solana-program/compute-budget";
 import { TOKEN_PROGRAM_ADDRESS } from "@solana-program/token";
 import {
+  address,
   appendTransactionMessageInstructions,
   compressTransactionMessageUsingAddressLookupTables,
   createTransactionMessage,
@@ -36,6 +37,16 @@ import type { Market, PhoenixAccounts } from "./phoenix";
 
 /** Solana's per-transaction compute ceiling. Open and close with several legs need most of it. */
 export const MAX_COMPUTE_UNITS = 1_400_000;
+
+/** Solana's transaction size limit, in bytes. */
+export const MAX_TRANSACTION_BYTES = 1232;
+
+/**
+ * Equinox's lookup table on mainnet: the addresses from `lookupTableAddresses`
+ * for every basket market (221 on 2026-12-03). Created and topped up with
+ * scripts/mainnet-lookup-table.ts; the deploy wallet is its authority.
+ */
+export const EQUINOX_LOOKUP_TABLE = address("H3NbDmRXnAU6AWDuv8m1onrgRbdobuiE6P1H8eUxmTS6");
 
 export interface BuildMessageInput {
   feePayer: TransactionSigner;
