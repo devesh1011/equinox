@@ -3,25 +3,41 @@
  * 1. Pick a basket: one of the owner's registered baskets that is empty, or a new id.
  * 2. For a new id, register its Phoenix trader account. The wallet signs as fee
  *    payer (about 0.0084 SOL rent) and Phoenix co-signs and sends.
- * 3. Deposit the USDC, then open every leg in one transaction.
+ * 3. Deposit the USDC and open every leg in one transaction, through Equinox's
+ *    lookup table: one approval, and a failed open leaves the USDC in the wallet.
+ *    If the table can't be loaded or the transaction would still be too large,
+ *    deposit and open go as two transactions instead.
  */
 import {
   buildCreateTokenAccountsInstructions,
   buildDepositInstruction,
   buildOpenInstruction,
+  buildTransactionMessage,
+  EQUINOX_LOOKUP_TABLE,
   fetchTraderView,
   getBasketAddress,
   getBasketTraderAccount,
+  MAX_COMPUTE_UNITS,
+  MAX_TRANSACTION_BYTES,
   registerBasketTrader,
   type OpenLegInput,
   type PhoenixAccounts,
 } from "@equinox/client";
-import type { Address, TransactionSigner } from "@solana/kit";
+import {
+  compileTransaction,
+  fetchAddressesForLookupTables,
+  getTransactionEncoder,
+  type Address,
+  type Instruction,
+  type TransactionSigner,
+} from "@solana/kit";
 import { currentTotalPnl } from "../baskets";
 import type { AppClient } from "../providers";
 
 const USDC_DECIMALS = 6;
 const REGISTRATION_WAIT_MS = 60_000;
+/** Measured on mainnet: about 75k for the deposit and 135k–155k per leg. */
+const computeUnitsFor = (legs: number) => Math.min(MAX_COMPUTE_UNITS, 150_000 + 200_000 * legs);
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -50,6 +66,25 @@ async function waitForAccount(client: AppClient, account: Address): Promise<void
   throw new Error("Phoenix didn't confirm the basket account in time. Nothing was deposited; try again.");
 }
 
+/**
+ * Deposit and open as one transaction through the lookup table, or null when
+ * that isn't possible (table not loaded, or still over the size limit).
+ */
+async function oneTransaction(client: AppClient, owner: TransactionSigner, instructions: Instruction[], legs: number) {
+  const tables = await fetchAddressesForLookupTables([EQUINOX_LOOKUP_TABLE], client.rpc).catch(() => null);
+  if (!tables) return null;
+  const { value: latestBlockhash } = await client.rpc.getLatestBlockhash().send();
+  const message = buildTransactionMessage({
+    feePayer: owner,
+    instructions,
+    latestBlockhash,
+    computeUnitLimit: computeUnitsFor(legs),
+    lookupTables: tables,
+  });
+  const bytes = getTransactionEncoder().encode(compileTransaction(message)).length;
+  return bytes <= MAX_TRANSACTION_BYTES ? message : null;
+}
+
 export type OpenedBasket = {
   basketId: bigint;
   /** Unix seconds, just before the deposit. */
@@ -57,6 +92,7 @@ export type OpenedBasket = {
   /** The trader account's total P&L before this basket (non-zero only for a reused account). */
   pnlBaseline: number;
   registerSignature: string | null;
+  /** The same signature when deposit and open went in one transaction. */
   depositSignature: string;
   openSignature: string;
 };
@@ -91,17 +127,19 @@ export async function openBasket({
   const openedAt = Math.floor(Date.now() / 1000);
   const ctx = { owner, basketId, phoenix };
   const usdcAmount = BigInt(Math.floor(amountUsd * 10 ** USDC_DECIMALS));
-  const deposit = await client.sendTransaction([
+  const deposit = [
     ...(await buildCreateTokenAccountsInstructions(ctx)),
     await buildDepositInstruction(ctx, usdcAmount),
-  ]);
-  const open = await client.sendTransaction([await buildOpenInstruction(ctx, orders)]);
-  return {
-    basketId,
-    openedAt,
-    pnlBaseline,
-    registerSignature,
-    depositSignature: deposit.context.signature,
-    openSignature: open.context.signature,
-  };
+  ];
+  const open = await buildOpenInstruction(ctx, orders);
+  const result = { basketId, openedAt, pnlBaseline, registerSignature };
+
+  const single = await oneTransaction(client, owner, [...deposit, open], orders.length);
+  if (single) {
+    const sent = await client.sendTransaction(single);
+    return { ...result, depositSignature: sent.context.signature, openSignature: sent.context.signature };
+  }
+  const deposited = await client.sendTransaction(deposit);
+  const opened = await client.sendTransaction([open]);
+  return { ...result, depositSignature: deposited.context.signature, openSignature: opened.context.signature };
 }

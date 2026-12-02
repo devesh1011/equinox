@@ -223,13 +223,21 @@ export function Builder({
               ·{" "}
             </>
           ) : null}
-          <a href={solscan(result.depositSignature)} target="_blank" rel="noreferrer">
-            Deposit on Solscan
-          </a>{" "}
-          ·{" "}
-          <a href={solscan(result.openSignature)} target="_blank" rel="noreferrer">
-            Open on Solscan
-          </a>
+          {result.depositSignature === result.openSignature ? (
+            <a href={solscan(result.openSignature)} target="_blank" rel="noreferrer">
+              Deposit and open on Solscan
+            </a>
+          ) : (
+            <>
+              <a href={solscan(result.depositSignature)} target="_blank" rel="noreferrer">
+                Deposit on Solscan
+              </a>{" "}
+              ·{" "}
+              <a href={solscan(result.openSignature)} target="_blank" rel="noreferrer">
+                Open on Solscan
+              </a>
+            </>
+          )}
         </p>
         <div className="done-actions">
           <Link href={`/app/basket/${result.basketId}`} className="btn btn-light">
