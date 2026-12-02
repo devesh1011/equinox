@@ -1,0 +1,44 @@
+/**
+ * Shared app constants, basket themes and number formatting. Markets and
+ * baskets are live: see markets.ts and baskets.ts.
+ */
+import { templates, type Side } from "../landing-data";
+
+export type { Side };
+
+/**
+ * Legs per basket in the app. The program allows 6, but on mainnet a close
+ * costs about 215k compute units per leg (2026-12-02), so 6 would sit near the
+ * 1.4M limit. Raise this after a 4-leg basket is measured on mainnet.
+ */
+export const MAX_LEGS = 4;
+export const MIN_AMOUNT = 10;
+
+/** Builder starting points: the landing page's themes, split evenly. */
+export const TEMPLATES = templates.map((t) => {
+  const tickers = [...t.long.map((x) => ({ ticker: x, side: "long" as Side })), ...t.short.map((x) => ({ ticker: x, side: "short" as Side }))];
+  return { name: t.name, view: t.view, legs: tickers };
+});
+
+export const healthLabel = (h: number) => (h >= 0.6 ? "Healthy" : h >= 0.3 ? "Watch" : "At risk");
+export const healthTone = (h: number) => (h >= 0.6 ? "good" : h >= 0.3 ? "watch" : "risk");
+
+export const usd = (n: number, opts: { sign?: boolean; cents?: boolean } = {}) => {
+  const abs = Math.abs(n).toLocaleString("en-US", {
+    minimumFractionDigits: opts.cents ? 2 : 0,
+    maximumFractionDigits: opts.cents ? 2 : 0,
+  });
+  const sign = n < 0 ? "−" : opts.sign && n > 0 ? "+" : "";
+  return `${sign}$${abs}`;
+};
+
+export const pct = (n: number, opts: { sign?: boolean; digits?: number } = {}) => {
+  const v = (Math.abs(n) * 100).toFixed(opts.digits ?? 1);
+  const sign = n < 0 ? "−" : opts.sign && n > 0 ? "+" : "";
+  return `${sign}${v}%`;
+};
+
+export const price = (n: number) =>
+  n.toLocaleString("en-US", { minimumFractionDigits: n < 10 ? 3 : 2, maximumFractionDigits: n < 10 ? 3 : 2 });
+
+export const tone = (n: number) => (n > 0 ? "gain" : n < 0 ? "loss" : "flat");
