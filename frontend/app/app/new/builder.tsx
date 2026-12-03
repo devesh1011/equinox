@@ -390,7 +390,9 @@ export function Builder({
             {!account
               ? "Connect a wallet to see your USDC."
               : balance === null
-                ? "Loading your balance…"
+                ? account.usdcFailed
+                  ? "Couldn't load your balance. Retrying…"
+                  : "Loading your balance…"
                 : `${usd(balance, { cents: true })} USDC in your wallet`}
           </p>
 

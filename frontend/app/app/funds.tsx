@@ -112,7 +112,9 @@ function Balance({ account }: { account: Account }) {
   return (
     <div className="funds-balance">
       <span className="label">USDC in your wallet</span>
-      <span className="figure-lg">{account.usdc === null ? "…" : usd(account.usdc, { cents: true })}</span>
+      <span className="figure-lg">
+        {account.usdc === null ? (account.usdcFailed ? "Unavailable" : "…") : usd(account.usdc, { cents: true })}
+      </span>
     </div>
   );
 }

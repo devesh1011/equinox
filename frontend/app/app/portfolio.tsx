@@ -2,11 +2,13 @@
 
 import type { PhoenixAccounts } from "@equinox/client";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useBaskets, type LiveBasket } from "./baskets";
-import { healthLabel, healthTone, pct, tone, usd } from "./data";
+import { CATALOG } from "./catalog";
+import { MIN_AMOUNT, healthLabel, healthTone, pct, tone, usd } from "./data";
 import { useOpenFunds } from "./funds";
 import { useAccount } from "./providers";
+import { ThemeCard } from "./theme-card";
 
 export function Portfolio({ phoenix }: { phoenix: PhoenixAccounts }) {
   const account = useAccount();
@@ -16,39 +18,85 @@ export function Portfolio({ phoenix }: { phoenix: PhoenixAccounts }) {
   if (state.status === "disconnected") {
     return (
       <div className="page">
-        <h1 className="page-title">Your baskets</h1>
-        <p className="panel-copy">Connect a wallet to see your baskets.</p>
-        <div className="summary-actions">
-          <button type="button" className="btn btn-long btn-sm" popoverTarget="wallet">
-            Connect wallet
-          </button>
-          <Link href="/app/explore" className="btn btn-ghost btn-sm">
-            Browse baskets
-          </Link>
-        </div>
+        <StatePanel
+          title="Your baskets live here"
+          copy="Connect a wallet to see your baskets, their P&L and margin health."
+          actions={
+            <>
+              <button type="button" className="btn btn-long btn-sm" popoverTarget="wallet">
+                Connect wallet
+              </button>
+              <Link href="/app/explore" className="btn btn-ghost btn-sm">
+                Browse baskets
+              </Link>
+            </>
+          }
+        />
+        <FeaturedThemes title="Popular baskets" />
       </div>
     );
   }
   if (state.status === "loading") {
     return (
-      <div className="page">
-        <h1 className="page-title">Your baskets</h1>
-        <p className="panel-copy" role="status">
+      <div className="page" aria-busy="true">
+        <p className="sr-only" role="status">
           Loading your baskets from Phoenix…
         </p>
+        <div className="skeleton skeleton-summary" />
+        <ul className="cards">
+          {Array.from({ length: 3 }, (_, i) => (
+            <li key={i}>
+              <span className="card skeleton skeleton-card" />
+            </li>
+          ))}
+        </ul>
       </div>
     );
   }
   if (state.status === "error") {
     return (
       <div className="page">
-        <h1 className="page-title">Your baskets</h1>
-        <p className="panel-copy" role="alert">
-          Couldn&apos;t load your baskets: {state.message}
-        </p>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={state.refresh}>
-          Try again
-        </button>
+        <StatePanel
+          alert
+          title="Couldn't load your baskets"
+          copy={state.message}
+          actions={
+            <button type="button" className="btn btn-light btn-sm" onClick={state.refresh}>
+              Try again
+            </button>
+          }
+        />
+      </div>
+    );
+  }
+  if (state.baskets.length === 0) {
+    const short = account?.usdc != null && account.usdc < MIN_AMOUNT;
+    return (
+      <div className="page">
+        <StatePanel
+          title="No baskets yet"
+          copy="A basket turns one market view into one position. Every leg opens together in one transaction, or none do."
+          actions={
+            <>
+              <Link href="/app/new" className="btn btn-long btn-sm">
+                New basket
+              </Link>
+              <button type="button" className="btn btn-light btn-sm" onClick={() => openFunds()}>
+                Add funds
+              </button>
+            </>
+          }
+          aside={
+            <div className="state-stat">
+              <p className="label">Wallet USDC</p>
+              <p className="figure-lg">{account?.usdc == null ? "…" : usd(account.usdc, { cents: true })}</p>
+              <p className="input-hint">
+                {short ? `Add at least ${usd(MIN_AMOUNT)} to open a basket.` : "Ready to trade."}
+              </p>
+            </div>
+          }
+        />
+        <FeaturedThemes title="Start from a theme" />
       </div>
     );
   }
@@ -56,7 +104,7 @@ export function Portfolio({ phoenix }: { phoenix: PhoenixAccounts }) {
   const { baskets } = state;
   const equity = baskets.reduce((a, b) => a + b.view.portfolioValue, 0);
   const pnl = baskets.reduce((a, b) => a + b.pnl, 0);
-  const weakest = baskets.length ? Math.min(...baskets.map((b) => b.health)) : 1;
+  const weakest = Math.min(...baskets.map((b) => b.health));
 
   return (
     <div className="page">
@@ -88,13 +136,7 @@ export function Portfolio({ phoenix }: { phoenix: PhoenixAccounts }) {
           <div>
             <dt>Lowest health</dt>
             <dd>
-              {baskets.length ? (
-                <>
-                  <span className={`dot dot-${healthTone(weakest)}`} aria-hidden /> {healthLabel(weakest)}
-                </>
-              ) : (
-                "—"
-              )}
+              <span className={`dot dot-${healthTone(weakest)}`} aria-hidden /> {healthLabel(weakest)}
             </dd>
           </div>
         </dl>
@@ -105,7 +147,7 @@ export function Portfolio({ phoenix }: { phoenix: PhoenixAccounts }) {
         <span className="section-count">{baskets.length} open</span>
       </div>
 
-      <ul className={baskets.length ? "cards" : "cards cards-empty"}>
+      <ul className="cards">
         {baskets.map((b, i) => (
           <li key={b.id.toString()} className="reveal" style={{ "--i": i } as CSSProperties}>
             <BasketCard b={b} />
@@ -117,11 +159,7 @@ export function Portfolio({ phoenix }: { phoenix: PhoenixAccounts }) {
               +
             </span>
             <span className="card-title">New basket</span>
-            <span className="card-view">
-              {baskets.length
-                ? "Start from a theme or pick your own markets."
-                : "Pick a theme or your own markets. Every leg opens together."}
-            </span>
+            <span className="card-view">Start from a theme or pick your own markets.</span>
           </Link>
         </li>
       </ul>
@@ -191,5 +229,57 @@ function HealthDots({ h }: { h: number }) {
         <span key={i} data-on={i < lit ? "" : undefined} />
       ))}
     </span>
+  );
+}
+
+/** Themes to suggest when there are no baskets to show. */
+const FEATURED = ["sol-over-eth", "ai-leaders", "btc-over-alts"];
+
+function FeaturedThemes({ title }: { title: string }) {
+  const themes = CATALOG.filter((b) => FEATURED.includes(b.id));
+  return (
+    <section className="featured" aria-labelledby="featured-title">
+      <div className="section-row">
+        <h2 id="featured-title" className="section-title">
+          {title}
+        </h2>
+        <Link href="/app/explore" className="panel-link">
+          See all
+        </Link>
+      </div>
+      <ul className="cards">
+        {themes.map((b, i) => (
+          <li key={b.id} className="reveal" style={{ "--i": i } as CSSProperties}>
+            <ThemeCard basket={b} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** A page-level message with actions: signed out, failed, or nothing yet. */
+function StatePanel({
+  title,
+  copy,
+  actions,
+  aside,
+  alert = false,
+}: {
+  title: string;
+  copy: string;
+  actions: ReactNode;
+  aside?: ReactNode;
+  alert?: boolean;
+}) {
+  return (
+    <section className="state-panel" role={alert ? "alert" : undefined}>
+      <div className="state-main">
+        <h1 className="state-title">{title}</h1>
+        <p className="state-copy">{copy}</p>
+        <div className="summary-actions">{actions}</div>
+      </div>
+      {aside}
+    </section>
   );
 }

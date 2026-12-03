@@ -37,6 +37,8 @@ export type Account = {
   walletName: string;
   /** USDC in the wallet; null until loaded. */
   usdc: number | null;
+  /** True while the balance can't be loaded (it keeps retrying). */
+  usdcFailed: boolean;
   refresh: () => void;
 };
 
@@ -57,7 +59,7 @@ async function usdcBalance(owner: Address): Promise<number> {
 function AccountProvider({ children }: { children: ReactNode }) {
   const connected = useConnectedWallet(client);
   const owner = connected ? address(connected.account.address) : null;
-  const [usdc, setUsdc] = useState<{ owner: Address; amount: number } | null>(null);
+  const [usdc, setUsdc] = useState<{ owner: Address; amount: number | null; failed: boolean } | null>(null);
   const [tick, setTick] = useState(0);
   const refresh = useCallback(() => setTick((t) => t + 1), []);
 
@@ -66,8 +68,13 @@ function AccountProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     const load = () =>
       usdcBalance(owner)
-        .then((amount) => !cancelled && setUsdc({ owner, amount }))
-        .catch(() => {}); // keep the last balance; the next refresh retries
+        .then((amount) => !cancelled && setUsdc({ owner, amount, failed: false }))
+        // Keep the last balance and retry on the next refresh, but say so if there's none yet.
+        .catch(
+          () =>
+            !cancelled &&
+            setUsdc((prev) => ({ owner, amount: prev?.owner === owner ? prev.amount : null, failed: true })),
+        );
     load();
     const timer = setInterval(load, BALANCE_REFRESH_MS);
     return () => {
@@ -83,6 +90,7 @@ function AccountProvider({ children }: { children: ReactNode }) {
           signer: connected.signer,
           walletName: connected.wallet.name,
           usdc: usdc?.owner === owner ? usdc.amount : null,
+          usdcFailed: usdc?.owner === owner && usdc.failed && usdc.amount === null,
           refresh,
         }
       : null;

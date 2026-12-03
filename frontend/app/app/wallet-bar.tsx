@@ -50,7 +50,11 @@ function WalletControls() {
           aria-label="Funds: deposit, swap or withdraw"
         >
           <span className="app-balance-label">Balance</span>{" "}
-          {account.usdc === null ? "…" : `${usd(account.usdc, { cents: true })} USDC`}
+          {account.usdc === null
+            ? account.usdcFailed
+              ? "Unavailable"
+              : "…"
+            : `${usd(account.usdc, { cents: true })} USDC`}
         </button>
       ) : null}
       <button type="button" className="btn btn-light btn-sm" popoverTarget="wallet" disabled={busy && !account}>
