@@ -16,29 +16,34 @@ export const MIN_AMOUNT = 10;
 
 /** Builder starting points: the landing page's themes, split evenly. */
 export const TEMPLATES = templates.map((t) => {
-  const tickers = [...t.long.map((x) => ({ ticker: x, side: "long" as Side })), ...t.short.map((x) => ({ ticker: x, side: "short" as Side }))];
+  const tickers = [
+    ...t.long.map((x) => ({ ticker: x, side: "long" as Side })),
+    ...t.short.map((x) => ({ ticker: x, side: "short" as Side })),
+  ];
   return { name: t.name, view: t.view, legs: tickers };
 });
 
 export const healthLabel = (h: number) => (h >= 0.6 ? "Healthy" : h >= 0.3 ? "Watch" : "At risk");
 export const healthTone = (h: number) => (h >= 0.6 ? "good" : h >= 0.3 ? "watch" : "risk");
 
+// Signs follow the value as shown, so a loss that rounds to $0.00 reads "$0.00", not "−$0.00".
 export const usd = (n: number, opts: { sign?: boolean; cents?: boolean } = {}) => {
-  const abs = Math.abs(n).toLocaleString("en-US", {
-    minimumFractionDigits: opts.cents ? 2 : 0,
-    maximumFractionDigits: opts.cents ? 2 : 0,
-  });
-  const sign = n < 0 ? "−" : opts.sign && n > 0 ? "+" : "";
+  const digits = opts.cents ? 2 : 0;
+  const shown = Number(n.toFixed(digits));
+  const abs = Math.abs(shown).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const sign = shown < 0 ? "−" : opts.sign && shown > 0 ? "+" : "";
   return `${sign}$${abs}`;
 };
 
 export const pct = (n: number, opts: { sign?: boolean; digits?: number } = {}) => {
   const v = (Math.abs(n) * 100).toFixed(opts.digits ?? 1);
-  const sign = n < 0 ? "−" : opts.sign && n > 0 ? "+" : "";
+  const shown = Number(v) * Math.sign(n);
+  const sign = shown < 0 ? "−" : opts.sign && shown > 0 ? "+" : "";
   return `${sign}${v}%`;
 };
 
 export const price = (n: number) =>
   n.toLocaleString("en-US", { minimumFractionDigits: n < 10 ? 3 : 2, maximumFractionDigits: n < 10 ? 3 : 2 });
 
-export const tone = (n: number) => (n > 0 ? "gain" : n < 0 ? "loss" : "flat");
+/** Colour for a dollar amount: anything that rounds to $0.00 is flat. */
+export const tone = (n: number) => (n >= 0.005 ? "gain" : n <= -0.005 ? "loss" : "flat");
