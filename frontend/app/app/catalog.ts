@@ -5,7 +5,7 @@
 import type { Side } from "./data";
 import type { LiveMarket } from "./markets";
 
-export const CATEGORIES = ["AI", "Crypto", "Pairs", "Macro"] as const;
+export const CATEGORIES = ["Trending", "AI", "Crypto", "Pairs", "Macro"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export type CatalogBasket = {
@@ -28,6 +28,16 @@ const basket = (id: string, name: string, category: Category, view: string, long
 });
 
 export const CATALOG: CatalogBasket[] = [
+  // Trending: the stories that moved markets in the week to 3 Dec 2026. Refresh as the news moves on.
+  basket("post-quantum-security", "Post-quantum security", "Trending", "Every network has to replace its encryption, and security firms get the work.", ["PANW", "CRWD", "NET", "CSCO", "IBM"]),
+  basket("fixers-over-bitcoin", "Encryption fixers over Bitcoin", "Trending", "The encryption scare lifts security firms and weighs on Bitcoin.", ["NET", "PANW", "CRWD"], ["BTC", "MSTR"]),
+  basket("new-ai-listings", "New AI listings", "Trending", "This year's big AI listings keep repricing higher.", ["ANT", "CBRS", "SPCX"]),
+  basket("neoclouds", "Neoclouds", "Trending", "GPU rental firms outgrow the big clouds.", ["NBIS", "CRWV", "IREN"]),
+  basket("crypto-capitulation", "Crypto capitulation", "Trending", "The crypto sell-off isn't done.", [], ["BTC", "ETH", "SOL", "MSTR", "COIN"]),
+  basket("privacy-over-bitcoin", "Privacy over Bitcoin", "Trending", "Privacy coins keep gaining on Bitcoin.", ["ZEC"], ["BTC"]),
+  basket("hardware-over-saas", "Hardware over SaaS", "Trending", "AI spending goes to chips, not software seats.", ["MU", "AMD", "MRVL"], ["CRM", "MSFT"]),
+  basket("space-compute", "Space compute", "Trending", "Computing moves into orbit.", ["SPCX", "NVDA"]),
+
   basket("ai-leaders", "AI leaders", "AI", "The companies leading AI keep climbing.", ["NVDA", "GOOGL", "META"]),
   basket("ai-chips", "AI chips", "AI", "The chips behind AI stay in short supply.", ["NVDA", "AMD", "AVGO", "TSM"]),
   basket("ai-cloud", "AI cloud", "AI", "Companies renting out AI computing keep growing.", ["MSFT", "ORCL", "CRWV", "NBIS"]),
