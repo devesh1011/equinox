@@ -35,7 +35,7 @@ const KNOWN_ERRORS: { match: RegExp; codes?: number[]; message: string }[] = [
   },
   {
     match: /AccountNotFound|no record of a prior credit|InsufficientFundsForFee|InsufficientFundsForRent|insufficient lamports/i,
-    message: "Your wallet needs a little SOL for network fees (about 0.01 SOL). Add some and try again.",
+    message: "Your wallet needs more SOL for network fees and account setup. Keep about 0.02 SOL in it and try again.",
   },
   {
     match: /are paused/,
@@ -76,5 +76,12 @@ export function describeError(e: unknown): string {
   const known = KNOWN_ERRORS.find((k) => k.match.test(all) || k.codes?.some((c) => codes.includes(c)));
   if (known) return known.message;
   const inner = [...messages].reverse().find((m) => m && !/^Solana error #\d+/.test(m) && !/^Program /.test(m));
-  return inner ?? "Something went wrong. Try again.";
+  if (inner) return inner;
+  // Production builds of Kit strip error text down to "Solana error #<code>", so
+  // fall back to the failing program's own log line, then to the code itself.
+  console.error("Unrecognised transaction error", e, messages);
+  const failure = [...messages].reverse().find((m) => /Error Message:|failed:|Error:/.test(m));
+  if (failure) return `The transaction failed: ${failure.replace(/^Program (log: )?/, "").slice(0, 200)}`;
+  const solanaCode = messages.map((m) => /^Solana error #(\d+)/.exec(m)?.[1]).find(Boolean);
+  return solanaCode ? `The transaction failed (Solana error #${solanaCode}).` : "Something went wrong. Try again.";
 }

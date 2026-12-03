@@ -1,10 +1,24 @@
 "use client";
 
-import { maxBasketLeverage, planBasket, type BasketPlan, type LegIssue, type PhoenixAccounts } from "@equinox/client";
+import {
+  maxBasketLeverage,
+  planBasket,
+  type BasketPlan,
+  type LegIssue,
+  type PhoenixAccounts,
+} from "@equinox/client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useHold } from "../../components/use-hold";
-import { MAX_LEGS, MIN_AMOUNT, TEMPLATES, healthLabel, pct, usd, type Side } from "../data";
+import {
+  MAX_LEGS,
+  MIN_AMOUNT,
+  TEMPLATES,
+  healthLabel,
+  pct,
+  usd,
+  type Side,
+} from "../data";
 import type { LiveMarket } from "../markets";
 import { saveBasketRecord } from "../baskets";
 import { describeError } from "../errors";
@@ -22,6 +36,12 @@ type Sending =
 
 type Draft = { ticker: string; side: Side; weight: number };
 type Template = (typeof TEMPLATES)[number];
+
+/**
+ * SOL a first basket can need: registering the Phoenix account (~0.0085 SOL in
+ * deposits), up to three token accounts (~0.0061), and network fees.
+ */
+const MIN_SOL = 0.015;
 
 const LEVERAGE = [1, 2, 3, 5, 10, 20, 25];
 /** The app's ceiling, even where Phoenix allows more (FX goes to 100×). */
@@ -42,7 +62,11 @@ const ISSUE: Record<LegIssue, string> = {
 };
 
 /** Splits 100 evenly, giving the remainder to the first legs. */
-const even = (n: number) => Array.from({ length: n }, (_, i) => Math.floor(100 / n) + (i < 100 % n ? 1 : 0));
+const even = (n: number) =>
+  Array.from(
+    { length: n },
+    (_, i) => Math.floor(100 / n) + (i < 100 % n ? 1 : 0),
+  );
 
 const fromTemplate = (t: Template): { name: string; legs: Draft[] } => {
   const w = even(t.legs.length);
@@ -51,7 +75,14 @@ const fromTemplate = (t: Template): { name: string; legs: Draft[] } => {
 
 /** Margin health once open: 1 with no losses, 0 at liquidation. */
 const healthOf = (plan: BasketPlan, amount: number) =>
-  Math.max(0, Math.min(1, (plan.equityUsd - plan.maintenanceUsd) / Math.max(1e-9, amount - plan.maintenanceUsd)));
+  Math.max(
+    0,
+    Math.min(
+      1,
+      (plan.equityUsd - plan.maintenanceUsd) /
+        Math.max(1e-9, amount - plan.maintenanceUsd),
+    ),
+  );
 
 const solscan = (sig: string) => `https://solscan.io/tx/${sig}`;
 
@@ -66,13 +97,21 @@ export function Builder({
   preset?: CatalogBasket;
 }) {
   const account = useAccount();
-  const byTicker = useMemo(() => new Map(markets.map((m) => [m.ticker, m])), [markets]);
-  const groups = useMemo(() => [...new Set(markets.map((m) => m.group))], [markets]);
+  const byTicker = useMemo(
+    () => new Map(markets.map((m) => [m.ticker, m])),
+    [markets],
+  );
+  const groups = useMemo(
+    () => [...new Set(markets.map((m) => m.group))],
+    [markets],
+  );
   // Themes whose every market a basket can trade (GOLD, SILVER and oil are isolated-only on Phoenix).
   const templates = useMemo(() => {
     const live = (t: Template) => t.legs.every((l) => byTicker.has(l.ticker));
     const list = TEMPLATES.filter(live);
-    return preset && live(preset) && !list.some((t) => t.name === preset.name) ? [preset, ...list] : list;
+    return preset && live(preset) && !list.some((t) => t.name === preset.name)
+      ? [preset, ...list]
+      : list;
   }, [byTicker, preset]);
   const first = preset
     ? Math.max(
@@ -81,10 +120,16 @@ export function Builder({
       )
     : 0;
 
-  const [template, setTemplate] = useState<number | null>(templates.length ? first : null);
-  const [name, setName] = useState(() => (templates.length ? templates[first].name : "My basket"));
+  const [template, setTemplate] = useState<number | null>(
+    templates.length ? first : null,
+  );
+  const [name, setName] = useState(() =>
+    templates.length ? templates[first].name : "My basket",
+  );
   const [legs, setLegs] = useState<Draft[]>(() =>
-    templates.length ? fromTemplate(templates[first]).legs : [{ ticker: "BTC", side: "long", weight: 100 }],
+    templates.length
+      ? fromTemplate(templates[first]).legs
+      : [{ ticker: "BTC", side: "long", weight: 100 }],
   );
   const [amount, setAmount] = useState("500");
   const [leverage, setLeverage] = useState(2);
@@ -109,7 +154,8 @@ export function Builder({
     const w = even(next.length);
     setLegs(next.map((l, i) => ({ ...l, weight: w[i] })));
   };
-  const update = (i: number, patch: Partial<Draft>) => setLegs(legs.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+  const update = (i: number, patch: Partial<Draft>) =>
+    setLegs(legs.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const addLeg = () => {
     const free = markets.find((m) => !legs.some((l) => l.ticker === m.ticker));
     if (free) rebalance([...legs, { ticker: free.ticker, side: "long" }]);
@@ -122,7 +168,10 @@ export function Builder({
       return m ? [{ weight: l.weight, terms: m.terms }] : [];
     }),
   );
-  const maxPick = Math.max(1, Math.min(MAX_LEVERAGE, Math.floor(limit * MAX_HEADROOM)));
+  const maxPick = Math.max(
+    1,
+    Math.min(MAX_LEVERAGE, Math.floor(limit * MAX_HEADROOM)),
+  );
 
   // Preview, sized from the live order books.
   const value = Number(amount) || 0;
@@ -178,10 +227,14 @@ export function Builder({
   });
   const notional = plan?.notionalUsd ?? value * leverage;
   const longSize = plan?.longUsd ?? 0;
-  const sizeOf = (i: number) => plan?.legs[i].notionalUsd ?? (value * leverage * legs[i].weight) / 100;
+  const sizeOf = (i: number) =>
+    plan?.legs[i].notionalUsd ?? (value * leverage * legs[i].weight) / 100;
   const badLeg = plan?.legs.find((l) => l.issue);
-  const unpriced = legs.find((l) => !books[l.ticker] && failed.includes(l.ticker));
+  const unpriced = legs.find(
+    (l) => !books[l.ticker] && failed.includes(l.ticker),
+  );
   const balance = account?.usdc ?? null;
+  const sol = account?.sol ?? null;
 
   const problem =
     legs.length === 0
@@ -192,19 +245,21 @@ export function Builder({
           ? `Enter at least ${usd(MIN_AMOUNT)}.`
           : balance !== null && value > balance
             ? `You have ${usd(balance, { cents: true })} USDC in your wallet.`
-            : unpriced
-              ? `Couldn't load prices for ${unpriced.ticker}. Retrying…`
-              : loading
-                ? "Loading live prices…"
-                : badLeg
-                  ? `${badLeg.symbol} ${ISSUE[badLeg.issue!]}.`
-                  : plan?.overLeveraged
-                    ? `This basket allows up to ${maxPick}× leverage. Lower it, or give more weight to markets that allow more.`
-                    : !account
-                      ? "Connect a wallet to open this basket."
-                      : !account.signer
-                        ? "This wallet can't sign transactions."
-                        : null;
+            : sol !== null && sol < MIN_SOL
+              ? `Your wallet has ${sol.toFixed(4)} SOL. Opening a basket can need up to ${MIN_SOL} SOL for network fees and account setup. Add some SOL and try again.`
+              : unpriced
+                ? `Couldn't load prices for ${unpriced.ticker}. Retrying…`
+                : loading
+                  ? "Loading live prices…"
+                  : badLeg
+                    ? `${badLeg.symbol} ${ISSUE[badLeg.issue!]}.`
+                    : plan?.overLeveraged
+                      ? `This basket allows up to ${maxPick}× leverage. Lower it, or give more weight to markets that allow more.`
+                      : !account
+                        ? "Connect a wallet to open this basket."
+                        : !account.signer
+                          ? "This wallet can't sign transactions."
+                          : null;
 
   if (sending.state === "opened") {
     const { result } = sending;
@@ -213,35 +268,55 @@ export function Builder({
         <p className="label">Basket {result.basketId.toString()}</p>
         <h1 className="page-title">{name} is open</h1>
         <p className="panel-copy">
-          All {legs.length} legs filled together: {usd(notional)} across {tickers.join(", ")}.
+          All {legs.length} legs filled together: {usd(notional)} across{" "}
+          {tickers.join(", ")}.
         </p>
         <p className="panel-copy">
           {result.registerSignature ? (
             <>
-              <a href={solscan(result.registerSignature)} target="_blank" rel="noreferrer">
+              <a
+                href={solscan(result.registerSignature)}
+                target="_blank"
+                rel="noreferrer"
+              >
                 Basket account on Solscan
               </a>{" "}
               ·{" "}
             </>
           ) : null}
           {result.depositSignature === result.openSignature ? (
-            <a href={solscan(result.openSignature)} target="_blank" rel="noreferrer">
+            <a
+              href={solscan(result.openSignature)}
+              target="_blank"
+              rel="noreferrer"
+            >
               Deposit and open on Solscan
             </a>
           ) : (
             <>
-              <a href={solscan(result.depositSignature)} target="_blank" rel="noreferrer">
+              <a
+                href={solscan(result.depositSignature)}
+                target="_blank"
+                rel="noreferrer"
+              >
                 Deposit on Solscan
               </a>{" "}
               ·{" "}
-              <a href={solscan(result.openSignature)} target="_blank" rel="noreferrer">
+              <a
+                href={solscan(result.openSignature)}
+                target="_blank"
+                rel="noreferrer"
+              >
                 Open on Solscan
               </a>
             </>
           )}
         </p>
         <div className="done-actions">
-          <Link href={`/app/basket/${result.basketId}`} className="btn btn-light">
+          <Link
+            href={`/app/basket/${result.basketId}`}
+            className="btn btn-light"
+          >
             Go to basket
           </Link>
           <button
@@ -269,11 +344,22 @@ export function Builder({
           Start from
         </span>
         {templates.map((t, i) => (
-          <button key={t.name} type="button" className="chip" aria-pressed={template === i} onClick={() => pick(i)}>
+          <button
+            key={t.name}
+            type="button"
+            className="chip"
+            aria-pressed={template === i}
+            onClick={() => pick(i)}
+          >
             {t.name}
           </button>
         ))}
-        <button type="button" className="chip" aria-pressed={template === null} onClick={() => pick(null)}>
+        <button
+          type="button"
+          className="chip"
+          aria-pressed={template === null}
+          onClick={() => pick(null)}
+        >
           Blank
         </button>
       </div>
@@ -291,7 +377,9 @@ export function Builder({
               maxLength={40}
               onChange={(e) => setName(e.target.value)}
             />
-            {template !== null ? <p className="panel-copy">{templates[template].view}</p> : null}
+            {template !== null ? (
+              <p className="panel-copy">{templates[template].view}</p>
+            ) : null}
           </div>
 
           <div className="panel">
@@ -322,7 +410,11 @@ export function Builder({
                       </optgroup>
                     ))}
                   </select>
-                  <div className="side-toggle" role="group" aria-label={`Side for ${l.ticker}`}>
+                  <div
+                    className="side-toggle"
+                    role="group"
+                    aria-label={`Side for ${l.ticker}`}
+                  >
                     {(["long", "short"] as const).map((s) => (
                       <button
                         key={s}
@@ -350,7 +442,11 @@ export function Builder({
             </ul>
 
             {legs.length < MAX_LEGS ? (
-              <button type="button" className="btn btn-ghost btn-sm" onClick={addLeg}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={addLeg}
+              >
                 Add market
               </button>
             ) : null}
@@ -358,12 +454,23 @@ export function Builder({
             <div className="alloc-wrap">
               <div className="panel-row">
                 <p className="label">Weights</p>
-                <button type="button" className="panel-link" onClick={() => rebalance(legs)}>
+                <button
+                  type="button"
+                  className="panel-link"
+                  onClick={() => rebalance(legs)}
+                >
                   Split evenly
                 </button>
               </div>
-              <AllocationBar legs={legs} onChange={(w) => setLegs(legs.map((l, i) => ({ ...l, weight: w[i] })))} />
-              <p className="input-hint">Drag a divider, or focus it and use the arrow keys.</p>
+              <AllocationBar
+                legs={legs}
+                onChange={(w) =>
+                  setLegs(legs.map((l, i) => ({ ...l, weight: w[i] })))
+                }
+              />
+              <p className="input-hint">
+                Drag a divider, or focus it and use the arrow keys.
+              </p>
             </div>
           </div>
         </div>
@@ -381,7 +488,11 @@ export function Builder({
               onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
             />
             {balance !== null ? (
-              <button type="button" className="panel-link" onClick={() => setAmount(String(Math.floor(balance)))}>
+              <button
+                type="button"
+                className="panel-link"
+                onClick={() => setAmount(String(Math.floor(balance)))}
+              >
                 Max
               </button>
             ) : null}
@@ -407,14 +518,22 @@ export function Builder({
               Max {maxPick}×
             </button>
           </div>
-          <div className="seg seg-wide seg-leverage" role="group" aria-label="Leverage">
+          <div
+            className="seg seg-wide seg-leverage"
+            role="group"
+            aria-label="Leverage"
+          >
             {LEVERAGE.map((x) => (
               <button
                 key={x}
                 type="button"
                 aria-pressed={leverage === x}
                 disabled={x > maxPick}
-                title={x > maxPick ? `This basket allows up to ${maxPick}×` : undefined}
+                title={
+                  x > maxPick
+                    ? `This basket allows up to ${maxPick}×`
+                    : undefined
+                }
                 onClick={() => setLeverage(x)}
               >
                 {x}×
@@ -423,17 +542,26 @@ export function Builder({
           </div>
           {plan && leverage > HIGH_LEVERAGE ? (
             <p className="input-hint input-hint-warn">
-              At {leverage}×, a {pct(plan.liquidationMove)} move against this basket can liquidate it.
+              At {leverage}×, a {pct(plan.liquidationMove)} move against this
+              basket can liquidate it.
             </p>
           ) : !LEVERAGE.includes(leverage) ? (
             <p className="input-hint">Using {leverage}×.</p>
           ) : null}
 
-          <div className="preview-split" aria-label={`Long ${usd(longSize)}, short ${usd(notional - longSize)}`}>
+          <div
+            className="preview-split"
+            aria-label={`Long ${usd(longSize)}, short ${usd(notional - longSize)}`}
+          >
             <span className="split" aria-hidden>
-              {longSize > 0 ? <span className="split-long" style={{ flexGrow: longSize }} /> : null}
+              {longSize > 0 ? (
+                <span className="split-long" style={{ flexGrow: longSize }} />
+              ) : null}
               {notional - longSize > 0 ? (
-                <span className="split-short" style={{ flexGrow: notional - longSize }} />
+                <span
+                  className="split-short"
+                  style={{ flexGrow: notional - longSize }}
+                />
               ) : null}
             </span>
             <span className="preview-split-labels">
@@ -446,7 +574,10 @@ export function Builder({
             {legs.map((l, i) => (
               <li key={i}>
                 <span>
-                  <span className={`side side-${l.side}`}>{l.side === "long" ? "L" : "S"}</span> {l.ticker}
+                  <span className={`side side-${l.side}`}>
+                    {l.side === "long" ? "L" : "S"}
+                  </span>{" "}
+                  {l.ticker}
                 </span>
                 <span>{usd(sizeOf(i))}</span>
               </li>
@@ -460,7 +591,9 @@ export function Builder({
             </div>
             <div>
               <dt>Price impact</dt>
-              <dd>{plan ? `≈ ${usd(plan.impactUsd, { cents: true })}` : "…"}</dd>
+              <dd>
+                {plan ? `≈ ${usd(plan.impactUsd, { cents: true })}` : "…"}
+              </dd>
             </div>
             <div>
               <dt>Fees</dt>
@@ -497,7 +630,11 @@ export function Builder({
             disabled={problem !== null || sending.state === "sending"}
             aria-describedby="open-status"
           >
-            <span className="hold-fill" style={{ transform: `scaleX(${open.progress})` }} aria-hidden />
+            <span
+              className="hold-fill"
+              style={{ transform: `scaleX(${open.progress})` }}
+              aria-hidden
+            />
             <span className="hold-label">Hold to open basket</span>
           </button>
           <p id="open-status" className="panel-status" role="status">
