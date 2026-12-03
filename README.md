@@ -2,7 +2,7 @@
 
 **Trade a market view, not a pile of positions.** Equinox opens a basket of Phoenix perps (long and short, across crypto, US stocks, ETFs and FX) in one Solana transaction. Either every leg fills or none does. Each basket gets its own margin account, so one basket going wrong can't liquidate another.
 
-- **Live app:** https://equinox-deveshk237-9621s-projects.vercel.app/app
+- **Live app:** https://equinox-beta-coral.vercel.app/app
 - **Program (mainnet):** [`5LYw7CDXGF8kcveNL3hCvpdLjZmAUaoRQB6VTrCJRJQ5`](https://solscan.io/account/5LYw7CDXGF8kcveNL3hCvpdLjZmAUaoRQB6VTrCJRJQ5)
 - Built for the Solana Perps & Prediction Markets hackathon.
 
