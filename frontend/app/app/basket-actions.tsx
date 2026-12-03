@@ -6,7 +6,8 @@ import { useHold } from "../components/use-hold";
 import { addFunds, closeBasket, collect, withdraw } from "./basket-tx";
 import type { LiveBasket } from "./baskets";
 import { healthLabel, healthTone, pct, usd } from "./data";
-import { client, describeError, useAccount } from "./providers";
+import { describeError } from "./errors";
+import { client, useAccount } from "./providers";
 
 type Status = { state: "idle" } | { state: "sending"; what: string } | { state: "done"; what: string; sig: string } | { state: "failed"; message: string };
 

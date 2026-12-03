@@ -21,23 +21,6 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
  */
 const rpcUrl = process.env.NEXT_PUBLIC_SOLANA_RPC_URL ?? "https://solana-rpc.publicnode.com";
 
-/** A message a user can act on, for errors from Solana's RPC or Phoenix's API. */
-export function describeError(e: unknown): string {
-  // Kit wraps the wallet's or RPC's error in its own coded errors; the useful
-  // message is at the end of the `cause` chain.
-  const messages: string[] = [];
-  for (let cur: unknown = e, depth = 0; cur && depth < 6; depth++) {
-    messages.push(cur instanceof Error ? cur.message : String(cur));
-    cur = cur instanceof Error ? cur.cause : undefined;
-  }
-  const all = messages.join(" ");
-  if (/reject|declin|denied|cancel/i.test(all)) return "You declined in your wallet. Nothing was sent.";
-  if (/#8100002|HTTP (403|429|5\d\d)/.test(all)) {
-    return "Couldn't reach Solana or Phoenix right now. It retries on its own; try again in a moment.";
-  }
-  const inner = [...messages].reverse().find((m) => !/^Solana error #\d+/.test(m));
-  return inner ?? "Something went wrong. Nothing was sent.";
-}
 const USDC_MINT = address("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v");
 const BALANCE_REFRESH_MS = 20_000;
 

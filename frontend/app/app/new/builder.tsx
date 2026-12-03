@@ -7,6 +7,7 @@ import { useHold } from "../../components/use-hold";
 import { MAX_LEGS, MIN_AMOUNT, TEMPLATES, healthLabel, pct, usd, type Side } from "../data";
 import type { LiveMarket } from "../markets";
 import { saveBasketRecord } from "../baskets";
+import { describeError } from "../errors";
 import { client, useAccount } from "../providers";
 import { AllocationBar } from "./allocation-bar";
 import { openBasket, type OpenedBasket } from "./open-basket";
@@ -171,7 +172,7 @@ export function Builder({
       .catch((e: unknown) =>
         setSending({
           state: "failed",
-          message: e instanceof Error ? e.message : String(e),
+          message: describeError(e),
         }),
       );
   });

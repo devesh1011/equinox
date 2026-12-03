@@ -22,7 +22,8 @@ import {
 } from "@equinox/client";
 import { createNoopSigner, type Address } from "@solana/kit";
 import { useCallback, useEffect, useState } from "react";
-import { client, describeError, useAccount } from "./providers";
+import { describeError } from "./errors";
+import { client, useAccount } from "./providers";
 
 const REFRESH_MS = 15_000;
 const SCAN_BATCH = 10;

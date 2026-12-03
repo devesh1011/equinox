@@ -13,7 +13,8 @@ import { useBaskets, type LiveBasket } from "./baskets";
 import { usd } from "./data";
 import { quoteSolToUsdc, swapSolToUsdc } from "./jupiter";
 import { basketName } from "./portfolio";
-import { client, describeError, useAccount, type Account } from "./providers";
+import { describeError } from "./errors";
+import { client, useAccount, type Account } from "./providers";
 
 export type FundsTab = "deposit" | "swap" | "withdraw";
 

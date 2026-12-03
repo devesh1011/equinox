@@ -32,6 +32,7 @@ import {
   type TransactionSigner,
 } from "@solana/kit";
 import { currentTotalPnl } from "../baskets";
+import { describeError, UserFacingError } from "../errors";
 import type { AppClient } from "../providers";
 
 const USDC_DECIMALS = 6;
@@ -136,10 +137,19 @@ export async function openBasket({
 
   const single = await oneTransaction(client, owner, [...deposit, open], orders.length);
   if (single) {
-    const sent = await client.sendTransaction(single);
+    // Deposit and open land together or not at all.
+    const sent = await client.sendTransaction(single).catch((e: unknown) => {
+      const reason = describeError(e);
+      throw new UserFacingError(/nothing was sent/i.test(reason) ? reason : `${reason} Nothing was deposited.`);
+    });
     return { ...result, depositSignature: sent.context.signature, openSignature: sent.context.signature };
   }
   const deposited = await client.sendTransaction(deposit);
-  const opened = await client.sendTransaction([open]);
+  const opened = await client.sendTransaction([open]).catch((e: unknown) => {
+    // The deposit landed on its own, so unlike the one-transaction path the USDC is now in the basket.
+    throw new UserFacingError(
+      `${describeError(e)} Your ${amountUsd} USDC is in basket ${basketId}; withdraw it from the Funds window or open again.`,
+    );
+  });
   return { ...result, depositSignature: deposited.context.signature, openSignature: opened.context.signature };
 }
