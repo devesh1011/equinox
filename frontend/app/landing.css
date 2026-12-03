@@ -249,17 +249,11 @@ body:has(.lp) {
 .lp-logo {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
   justify-self: start;
-  font-size: 17px;
-  font-weight: 500;
-  letter-spacing: -0.01em;
-  color: var(--white-2);
 }
 
-.lp-logo-lg {
-  font-size: 24px;
-  gap: 11px;
+.lp-logo svg {
+  display: block;
 }
 
 .lp-nav-links {

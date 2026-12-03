@@ -37,8 +37,7 @@ export function Nav() {
     <header className="lp-nav" data-menu={menu || undefined}>
       <div className="lp-nav-inner lp-wrap">
         <a href="#top" className="lp-logo" aria-label="Equinox home">
-          <Logo />
-          Equinox
+          <Logo height={17} />
         </a>
         <nav className="lp-nav-links" aria-label="Sections">
           {LINKS.map((l) => (

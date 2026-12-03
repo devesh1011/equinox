@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Logo } from "../components/lp/logo";
+import { Logo, Mark } from "../components/lp/logo";
 import { AppNav, Nav, PageName } from "./app-nav";
 import "./app.css";
 import { FundsProvider } from "./funds";
@@ -22,8 +22,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
         <div className="app">
           <aside className="sidebar">
             <Link href="/" className="wordmark" aria-label="Equinox home">
-              <Logo size={20} />
-              Equinox
+              <Logo height={16} />
             </Link>
             <p className="sidebar-label">Menu</p>
             <Suspense fallback={<Nav path={null} />}>
@@ -36,7 +35,7 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
           <div className="app-body">
             <header className="topbar">
               <Link href="/" className="wordmark topbar-mark" aria-label="Equinox home">
-                <Logo size={20} />
+                <Mark size={24} />
               </Link>
               <Suspense fallback={null}>
                 <PageName />

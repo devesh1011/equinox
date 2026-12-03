@@ -261,9 +261,8 @@ export default function Home() {
           <Roots />
           <div className="lp-footer-top">
             <div className="lp-footer-brand">
-              <a href="#top" className="lp-logo lp-logo-lg">
-                <Logo size={24} />
-                Equinox
+              <a href="#top" className="lp-logo" aria-label="Equinox home">
+                <Logo height={30} />
               </a>
               <p>Perp baskets on Solana.</p>
             </div>
