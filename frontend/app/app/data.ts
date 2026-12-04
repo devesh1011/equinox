@@ -7,11 +7,13 @@ import { templates, type Side } from "../landing-data";
 export type { Side };
 
 /**
- * Legs per basket in the app. The program allows 6, but on mainnet a close
- * costs about 215k compute units per leg (2026-12-02), so 6 would sit near the
- * 1.4M limit. Raise this after a 4-leg basket is measured on mainnet.
+ * Legs per basket in the app. The program allows 6, but a close has to flatten
+ * every leg in one transaction, and on mainnet it costs 188k to 215k compute
+ * units per leg (3 stock legs 564k on 2026-12-04, SOL/ETH about 430k on
+ * 2026-12-02). Five legs stay under the 1.4M limit; six could go over it and
+ * leave the basket unable to close.
  */
-export const MAX_LEGS = 4;
+export const MAX_LEGS = 5;
 export const MIN_AMOUNT = 10;
 
 /** Builder starting points: the landing page's themes, split evenly. */

@@ -1,8 +1,9 @@
 /**
- * Ready-made baskets for Explore. Legs are equal weight. A basket only shows
- * when every leg is in the live basket market list (see `tradable`).
+ * Ready-made baskets for Explore. Legs are equal weight, at most `MAX_LEGS`. A
+ * basket only shows when every leg is in the live basket market list (see
+ * `tradable`).
  */
-import type { Side } from "./data";
+import { MAX_LEGS, type Side } from "./data";
 import type { LiveMarket } from "./markets";
 
 export const CATEGORIES = ["Trending", "AI", "Crypto", "Pairs", "Macro"] as const;
@@ -56,7 +57,7 @@ export const CATALOG: CatalogBasket[] = [
 /** Catalog baskets whose every leg a basket can trade right now. */
 export const tradable = (markets: LiveMarket[]) => {
   const live = new Set(markets.map((m) => m.ticker));
-  return CATALOG.filter((b) => b.legs.every((l) => live.has(l.ticker)));
+  return CATALOG.filter((b) => b.legs.length <= MAX_LEGS && b.legs.every((l) => live.has(l.ticker)));
 };
 
 /**
