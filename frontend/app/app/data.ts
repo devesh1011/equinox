@@ -8,10 +8,10 @@ export type { Side };
 
 /**
  * Legs per basket in the app. The program allows 6, but a close has to flatten
- * every leg in one transaction, and on mainnet it costs 188k to 215k compute
- * units per leg (3 stock legs 564k on 2026-12-04, SOL/ETH about 430k on
- * 2026-12-02). Five legs stay under the 1.4M limit; six could go over it and
- * leave the basket unable to close.
+ * every leg in one transaction under the 1.4M compute limit. On mainnet a
+ * 5-leg close (NVDA, GOOGL, META, SOL, ETH) cost 765k on 2026-12-04; per leg
+ * that ranges from 153k to 215k (SOL/ETH about 430k on 2026-12-02). Measure a
+ * 6-leg close before raising this.
  */
 export const MAX_LEGS = 5;
 export const MIN_AMOUNT = 10;
