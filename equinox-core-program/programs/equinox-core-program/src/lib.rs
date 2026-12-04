@@ -45,7 +45,7 @@ pub mod equinox_core_program {
         instructions::deposit::handle_deposit(ctx, basket_id, usdc_amount, trader_index_counts)
     }
 
-    /// Open every leg of the basket in one instruction, all or nothing.
+    /// Open every leg of the basket in one instruction.
     pub fn open<'info>(
         ctx: Context<'info, Open<'info>>,
         basket_id: u64,
@@ -55,7 +55,7 @@ pub mod equinox_core_program {
         instructions::open::handle_open(ctx, basket_id, legs, trader_index_counts)
     }
 
-    /// Close every position in the basket in one instruction, all or nothing.
+    /// Close every position in the basket in one instruction.
     pub fn close<'info>(
         ctx: Context<'info, Close<'info>>,
         basket_id: u64,
