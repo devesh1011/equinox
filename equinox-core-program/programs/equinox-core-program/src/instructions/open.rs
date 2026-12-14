@@ -12,16 +12,8 @@ use crate::phoenix::{
 use crate::state::Config;
 use crate::types::{OpenLeg, TraderIndexCounts};
 
-/// Accounts per leg in `remaining_accounts`: `[orderbook, spline_collection]`.
 pub const OPEN_ACCOUNTS_PER_LEG: usize = 2;
 
-/// Open every leg of a basket in one instruction. Each leg is an
-/// immediate-or-cancel market order signed by the basket PDA that must fill in
-/// full within its price limit. If any leg fails, the whole transaction, and
-/// every leg in it, reverts.
-///
-/// Remaining accounts:
-/// `[global_trader_index.., active_trader_buffer.., (orderbook, spline_collection) per leg]`.
 #[derive(Accounts)]
 #[instruction(basket_id: u64)]
 pub struct Open<'info> {
@@ -92,7 +84,6 @@ pub fn handle_open<'info>(
     let gti_keys = trader_index.global_trader_index_keys();
     let atb_keys = trader_index.active_trader_buffer_keys();
 
-    // Account infos shared by every leg's order; each leg appends its market.
     let mut infos = Vec::with_capacity(
         8 + trader_index.global_trader_index.len() + trader_index.active_trader_buffer.len(),
     );
@@ -157,7 +148,6 @@ pub fn handle_open<'info>(
     Ok(())
 }
 
-/// Reject the same orderbook appearing twice; each leg is one market.
 pub(crate) fn require_distinct_orderbooks(leg_accounts: &[AccountInfo]) -> Result<()> {
     let orderbooks: Vec<Pubkey> = leg_accounts
         .chunks_exact(OPEN_ACCOUNTS_PER_LEG)
@@ -172,8 +162,6 @@ pub(crate) fn require_distinct_orderbooks(leg_accounts: &[AccountInfo]) -> Resul
     Ok(())
 }
 
-/// `basket_id << 16 | action << 8 | leg_index`, so fills trace back to the
-/// basket action and leg that produced them.
 pub(crate) fn client_order_id(basket_id: u64, action: u128, leg_index: usize) -> u128 {
     ((basket_id as u128) << 16) | (action << 8) | (leg_index as u128 & 0xff)
 }

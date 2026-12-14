@@ -12,21 +12,6 @@ use crate::phoenix::{
 };
 use crate::types::TraderIndexCounts;
 
-/// Request collateral out of the basket's Phoenix account and pay out to the
-/// owner whatever the basket holds, in one instruction:
-/// 1. The basket PDA withdraws `collateral_amount` from Phoenix into the
-///    basket's collateral token account. Phoenix enforces that only free
-///    collateral can leave.
-/// 2. Everything in the basket's token accounts is unwrapped through Ember and
-///    transferred to the owner as USDC (see `payout`).
-///
-/// Phoenix may queue a USDC withdrawal when its exchange-wide withdrawal
-/// budget is exhausted. A queued request releases nothing now and does not
-/// revert; Phoenix pays it into the basket's collateral account when the queue
-/// processes it, and the owner collects it with `claim`. The emitted
-/// `BasketWithdrawn` event reports `collateral_released = 0` in that case.
-///
-/// Remaining accounts: `[global_trader_index.., active_trader_buffer..]`.
 #[derive(Accounts)]
 #[instruction(basket_id: u64)]
 pub struct Withdraw<'info> {
@@ -43,8 +28,6 @@ pub struct Withdraw<'info> {
     #[account(mut)]
     pub basket_trader_account: UncheckedAccount<'info>,
 
-    /// USDC destination. Must belong to the owner, so funds can only leave a
-    /// basket to its owner.
     #[account(
         mut,
         token::mint = usdc_mint,
@@ -61,8 +44,6 @@ pub struct Withdraw<'info> {
     )]
     pub basket_collateral: Account<'info, TokenAccount>,
 
-    /// The basket's USDC account, where Ember pays out before the transfer to
-    /// the owner.
     #[account(
         mut,
         associated_token::mint = usdc_mint,
@@ -73,7 +54,6 @@ pub struct Withdraw<'info> {
 
     pub usdc_mint: Account<'info, Mint>,
 
-    /// Phoenix collateral mint. Ember burns from it, so it is writable.
     #[account(mut)]
     pub collateral_mint: Account<'info, Mint>,
 
@@ -135,8 +115,6 @@ pub fn handle_withdraw<'info>(
     let bump = [ctx.bumps.basket];
     let seeds: &[&[u8]] = &[BASKET_SEED, owner_key.as_ref(), &id_bytes, &bump];
 
-    // 1. Phoenix: basket trader account -> basket collateral account, or a
-    //    queued request that Phoenix settles there later.
     let collateral_before = ctx.accounts.basket_collateral.amount;
     let withdraw_ix = create_withdraw_funds_ix(
         WithdrawFundsParams::builder()
@@ -177,7 +155,6 @@ pub fn handle_withdraw<'info>(
         .checked_sub(collateral_before)
         .ok_or(EquinoxError::MathOverflow)?;
 
-    // 2. Pay out everything the basket holds, released now or earlier.
     let accounts = &mut ctx.accounts;
     let basket_info = accounts.basket.to_account_info();
     let ember_state = accounts.ember_state.to_account_info();

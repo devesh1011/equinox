@@ -5,14 +5,9 @@ use crate::constants::BASKET_SEED;
 use crate::error::EquinoxError;
 use crate::events::BasketAccountsClosed;
 
-/// Close the basket's two token accounts and return their rent to the owner.
-/// Both must be empty: run `claim` (or `withdraw`) first. Nothing else is
-/// touched; the basket's Phoenix trader account stays registered, and the
-/// token accounts can be created again to use the basket later.
 #[derive(Accounts)]
 #[instruction(basket_id: u64)]
 pub struct CloseBasket<'info> {
-    /// Receives the rent.
     #[account(mut)]
     pub owner: Signer<'info>,
 

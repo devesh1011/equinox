@@ -15,16 +15,6 @@ use crate::phoenix::{
 };
 use crate::types::{CloseLeg, TraderIndexCounts};
 
-/// Close every position in a basket in one instruction.
-///
-/// For each listed market, the position's side and size are read on-chain
-/// through Hawkeye, never taken from the client. A reduce-only
-/// immediate-or-cancel order closes it in full within the leg's price limit.
-/// Afterwards Hawkeye must report zero open positions for the basket, so a
-/// close either flattens the whole basket or reverts.
-///
-/// Remaining accounts:
-/// `[global_trader_index.., active_trader_buffer.., (orderbook, spline_collection) per leg]`.
 #[derive(Accounts)]
 #[instruction(basket_id: u64)]
 pub struct Close<'info> {
@@ -105,7 +95,6 @@ pub fn handle_close<'info>(
     let gti_keys = trader_index.global_trader_index_keys();
     let atb_keys = trader_index.active_trader_buffer_keys();
 
-    // Account infos shared by every leg's order; each leg appends its market.
     let mut infos = Vec::with_capacity(
         8 + trader_index.global_trader_index.len() + trader_index.active_trader_buffer.len(),
     );

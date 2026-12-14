@@ -1,12 +1,3 @@
-//! Moves everything a basket holds in its own token accounts to its owner:
-//! all Phoenix collateral is unwrapped through Ember into the basket's USDC
-//! account, then all of the basket's USDC is transferred to the owner.
-//!
-//! Shared by `withdraw` and `claim`. Every token in a basket's token accounts
-//! belongs to the basket's owner, whether it arrived in this instruction, from
-//! a Phoenix withdrawal that was queued and settled later, or by a direct
-//! transfer, so paying out whole balances never leaves funds stranded.
-
 use anchor_lang::prelude::*;
 use anchor_spl::token::{transfer_checked, Mint, Token, TokenAccount, TransferChecked};
 use phoenix_rise::ix::ember_withdraw::{create_ember_withdraw_ix, EmberWithdrawParams};
@@ -28,22 +19,16 @@ pub struct PayoutAccounts<'a, 'info> {
 }
 
 pub struct Payout {
-    /// Phoenix collateral unwrapped through Ember.
     pub collateral_unwrapped: u64,
-    /// USDC transferred to the owner.
     pub usdc_paid: u64,
 }
 
-/// Unwrap all of the basket's collateral and pay all of its USDC to the owner.
-/// `signer_seeds` are the basket PDA's seeds.
 pub fn pay_out_to_owner(
     accounts: PayoutAccounts<'_, '_>,
     signer_seeds: &[&[&[u8]]],
 ) -> Result<Payout> {
     let basket_key = accounts.basket.key();
 
-    // 1. Ember: all basket collateral -> basket USDC (Ember only pays out to
-    //    an account owned by the signer, so it cannot go to the owner directly).
     let collateral_unwrapped = accounts.basket_collateral.amount;
     if collateral_unwrapped > 0 {
         let usdc_before = accounts.basket_usdc.amount;
@@ -84,7 +69,6 @@ pub fn pay_out_to_owner(
         require!(returned > 0, EquinoxError::NoUsdcReturned);
     }
 
-    // 2. Basket USDC -> owner: the whole balance.
     let usdc_paid = accounts.basket_usdc.amount;
     if usdc_paid > 0 {
         transfer_checked(

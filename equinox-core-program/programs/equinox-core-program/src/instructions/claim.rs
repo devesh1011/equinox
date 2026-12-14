@@ -7,10 +7,6 @@ use crate::events::BasketClaimed;
 use crate::instructions::payout::{pay_out_to_owner, PayoutAccounts};
 use crate::phoenix::EMBER_PROGRAM_ID;
 
-/// Pay out to the owner whatever the basket holds in its own token accounts,
-/// without touching Phoenix: collateral from a Phoenix withdrawal that was
-/// queued and settled later, or tokens sent to the basket directly. Fails if
-/// there is nothing to pay out.
 #[derive(Accounts)]
 #[instruction(basket_id: u64)]
 pub struct Claim<'info> {
@@ -21,7 +17,6 @@ pub struct Claim<'info> {
     #[account(seeds = [BASKET_SEED, owner.key().as_ref(), &basket_id.to_le_bytes()], bump)]
     pub basket: UncheckedAccount<'info>,
 
-    /// USDC destination. Must belong to the owner.
     #[account(
         mut,
         token::mint = usdc_mint,
@@ -48,7 +43,6 @@ pub struct Claim<'info> {
 
     pub usdc_mint: Account<'info, Mint>,
 
-    /// Phoenix collateral mint. Ember burns from it, so it is writable.
     #[account(mut)]
     pub collateral_mint: Account<'info, Mint>,
 

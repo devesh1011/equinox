@@ -1,5 +1,3 @@
-//! Program config: who the admin is and whether new risk is paused.
-
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::bpf_loader_upgradeable;
 
@@ -8,8 +6,6 @@ use crate::error::EquinoxError;
 use crate::events::{AdminTransferProposed, AdminTransferred, ConfigInitialized, PauseSet};
 use crate::state::Config;
 
-/// Create the config. Only the program's upgrade authority can do this, so
-/// nobody can front-run the deploy and take the admin role.
 #[derive(Accounts)]
 pub struct InitializeConfig<'info> {
     #[account(mut)]
@@ -48,15 +44,10 @@ pub fn handle_initialize_config(ctx: Context<InitializeConfig>, admin: Pubkey) -
     Ok(())
 }
 
-/// Bincode layout of the upgradeable loader's ProgramData header:
-/// `u32` enum tag (3), `slot: u64`, `Option<Pubkey>` upgrade authority.
 const PROGRAM_DATA_TAG: [u8; 4] = [3, 0, 0, 0];
 const PROGRAM_DATA_AUTHORITY_OFFSET: usize = 12;
 const PROGRAM_DATA_HEADER_LEN: usize = PROGRAM_DATA_AUTHORITY_OFFSET + 1 + 32;
 
-/// Read the upgrade authority from a ProgramData account. Parsed by hand
-/// because Anchor's `ProgramData` type pulls bincode into the binary, which
-/// adds about 120 KB and the deploy rent that goes with it.
 fn upgrade_authority(program_data: &AccountInfo) -> Result<Option<Pubkey>> {
     require_keys_eq!(
         *program_data.owner,
@@ -101,10 +92,6 @@ pub fn handle_set_paused(ctx: Context<AdminOnly>, paused: bool) -> Result<()> {
     Ok(())
 }
 
-/// First step of handing the admin role to `new_admin` (for example a
-/// multisig). The role moves only when `new_admin` signs `accept_admin`, so a
-/// mistyped address cannot lock the admin out. Proposing again replaces the
-/// pending admin.
 pub fn handle_transfer_admin(ctx: Context<AdminOnly>, new_admin: Pubkey) -> Result<()> {
     ctx.accounts.config.pending_admin = Some(new_admin);
     emit!(AdminTransferProposed {

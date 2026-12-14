@@ -13,16 +13,6 @@ use crate::phoenix::{
 use crate::state::Config;
 use crate::types::TraderIndexCounts;
 
-/// Move the owner's USDC into the basket's Phoenix margin account, in one
-/// instruction:
-/// 1. Ember wraps the owner's USDC into Phoenix collateral in the owner's own
-///    collateral token account (Ember only mints to an account owned by the
-///    signer).
-/// 2. The owner transfers exactly what Ember minted to the basket's
-///    collateral token account.
-/// 3. The basket PDA deposits that amount into its Phoenix trader account.
-///
-/// Remaining accounts: `[global_trader_index.., active_trader_buffer..]`.
 #[derive(Accounts)]
 #[instruction(basket_id: u64)]
 pub struct Deposit<'info> {
@@ -49,7 +39,6 @@ pub struct Deposit<'info> {
     )]
     pub owner_usdc: Account<'info, TokenAccount>,
 
-    /// The owner's Phoenix collateral account, where Ember mints.
     #[account(
         mut,
         associated_token::mint = collateral_mint,
@@ -68,7 +57,6 @@ pub struct Deposit<'info> {
 
     pub usdc_mint: Account<'info, Mint>,
 
-    /// Phoenix collateral mint. Ember mints into it, so it is writable.
     #[account(mut)]
     pub collateral_mint: Account<'info, Mint>,
 
@@ -117,7 +105,6 @@ pub fn handle_deposit<'info>(
     let (trader_index, _) =
         split_remaining_accounts(ctx.remaining_accounts, trader_index_counts, 0, 0)?;
 
-    // 1. Ember: owner's USDC -> Phoenix collateral in the owner's collateral account.
     let minted_before = ctx.accounts.owner_collateral.amount;
     let ember_ix = create_ember_deposit_ix(
         EmberDepositParams::builder()
@@ -155,7 +142,6 @@ pub fn handle_deposit<'info>(
         .ok_or(EquinoxError::MathOverflow)?;
     require!(collateral_amount > 0, EquinoxError::NoCollateralReceived);
 
-    // 2. Owner -> basket: exactly what Ember minted.
     transfer_checked(
         CpiContext::new(
             ctx.accounts.token_program.key(),
@@ -170,7 +156,6 @@ pub fn handle_deposit<'info>(
         ctx.accounts.collateral_mint.decimals,
     )?;
 
-    // 3. Phoenix: the basket PDA deposits that amount.
     let deposit_ix = create_deposit_funds_ix(
         DepositFundsParams::builder()
             .trader(basket_key)

@@ -1,10 +1,3 @@
-//! Phoenix, Ember and Hawkeye integration.
-//!
-//! Instructions are built with Phoenix's own Rise SDK builders
-//! (`phoenix-rise-ix`), converted to `solana_instruction::Instruction`, and
-//! invoked through the Solana runtime. Program and fixed protocol addresses are
-//! the production constants the SDK resolves for `target_os = "solana"`.
-
 use anchor_lang::prelude::*;
 use anchor_lang::solana_program::program::{get_return_data, invoke, invoke_signed};
 use phoenix_rise::accounts::discriminants::PhoenixAccount;
@@ -29,8 +22,6 @@ pub use phoenix_rise::ix::constants::{
 };
 pub use phoenix_rise::ix::HAWKEYE_PROGRAM_ID as HAWKEYE_ID;
 
-/// Phoenix's global trader index and active trader buffer accounts, taken from
-/// the front of `remaining_accounts`. Phoenix validates their contents.
 pub struct TraderIndexAccounts<'a, 'info> {
     pub global_trader_index: &'a [AccountInfo<'info>],
     pub active_trader_buffer: &'a [AccountInfo<'info>],
@@ -52,8 +43,6 @@ impl<'a, 'info> TraderIndexAccounts<'a, 'info> {
     }
 }
 
-/// Split `remaining_accounts` into the trader index accounts followed by
-/// exactly `legs` groups of `accounts_per_leg` accounts.
 pub fn split_remaining_accounts<'a, 'info>(
     remaining: &'a [AccountInfo<'info>],
     counts: TraderIndexCounts,
@@ -87,8 +76,6 @@ pub fn split_remaining_accounts<'a, 'info>(
     ))
 }
 
-/// Require that `trader_account` is the Phoenix trader account (portfolio 0,
-/// cross subaccount 0) whose authority is `basket`.
 pub fn require_basket_trader_account(basket: &Pubkey, trader_account: &Pubkey) -> Result<()> {
     let (expected, _) = Pubkey::find_program_address(
         &[
@@ -106,7 +93,6 @@ pub fn require_basket_trader_account(basket: &Pubkey, trader_account: &Pubkey) -
     Ok(())
 }
 
-/// Read the asset id of a Phoenix orderbook account.
 pub fn orderbook_asset_id(orderbook: &AccountInfo) -> Result<u32> {
     require_keys_eq!(
         *orderbook.owner,
@@ -126,7 +112,6 @@ pub fn orderbook_asset_id(orderbook: &AccountInfo) -> Result<u32> {
     Ok(u32::from_le_bytes(bytes))
 }
 
-/// Invoke a Phoenix/Ember instruction built by the Rise SDK.
 pub fn invoke_phoenix_ix(
     ix: PhoenixInstruction,
     account_infos: &[AccountInfo],
@@ -141,7 +126,6 @@ pub fn invoke_phoenix_ix(
     Ok(())
 }
 
-/// Accounts Hawkeye needs to view a trader's margin. All are read-only.
 pub struct HawkeyeViewAccounts<'a, 'info> {
     pub hawkeye_program: &'a AccountInfo<'info>,
     pub phoenix_program: &'a AccountInfo<'info>,
@@ -163,7 +147,6 @@ impl<'a, 'info> HawkeyeViewAccounts<'a, 'info> {
         }
     }
 
-    /// Account infos for Hawkeye views. Build once and pass to each view.
     pub fn account_infos(&self) -> Vec<AccountInfo<'info>> {
         let mut infos = Vec::with_capacity(
             5 + self.trader_index.global_trader_index.len()
@@ -178,7 +161,6 @@ impl<'a, 'info> HawkeyeViewAccounts<'a, 'info> {
         infos
     }
 
-    /// The trader's position in one asset, as reported by Hawkeye.
     pub fn view_asset(
         &self,
         asset_id: u32,
@@ -194,7 +176,6 @@ impl<'a, 'info> HawkeyeViewAccounts<'a, 'info> {
         Ok(view)
     }
 
-    /// The trader's whole-account margin, as reported by Hawkeye.
     pub fn view_margin(&self, infos: &[AccountInfo<'info>]) -> Result<ViewMarginReturn> {
         let ix = create_hawkeye_view_margin_ix(self.view_accounts());
         invoke_phoenix_ix(ix, infos, &[])?;
